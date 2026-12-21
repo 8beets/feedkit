@@ -40,10 +40,7 @@ function decode(source: string | Uint8Array, max: number) {
   }
 }
 
-export function parseOpmlDocument(
-  source: string | Uint8Array,
-  options: OpmlOptions = {},
-): OpmlDocument {
+function parseLimits(options: OpmlOptions) {
   const {
     maxBytes = 8 * 1024 * 1024,
     maxDepth = 128,
@@ -53,6 +50,36 @@ export function parseOpmlDocument(
     if (!Number.isSafeInteger(limit) || limit < 0)
       throw new RangeError("Invalid OPML limit");
   }
+  return { maxBytes, maxDepth, maxEntries };
+}
+
+function outlineTree(roots: Outline[], maxEntries: number) {
+  const stack = [roots];
+  let count = 0;
+  // Only direct children of the body or a recognized outline belong to the tree.
+  function isOutline(tags: string[]) {
+    return tags[1] === "body" && tags.at(-1) === "outline";
+  }
+  return {
+    open(tags: string[], attributes: Fields) {
+      if (!isOutline(tags) || tags.length !== stack.length + 2) return;
+      if (++count > maxEntries)
+        throw new RangeError("OPML entry limit exceeded");
+      const children: Outline[] = [];
+      stack.at(-1)!.push({ attributes, children });
+      stack.push(children);
+    },
+    close(tags: string[]) {
+      if (isOutline(tags) && tags.length === stack.length + 1) stack.pop();
+    },
+  };
+}
+
+export function parseOpmlDocument(
+  source: string | Uint8Array,
+  options: OpmlOptions = {},
+): OpmlDocument {
+  const { maxBytes, maxDepth, maxEntries } = parseLimits(options);
   const doc: OpmlDocument = {
     version: "2.0",
     attributes: {},
@@ -60,9 +87,8 @@ export function parseOpmlDocument(
     outlines: [],
   };
   const tags: string[] = [];
-  const stack = [doc.outlines];
+  const tree = outlineTree(doc.outlines, maxEntries);
   let body = false;
-  let count = 0;
   let literal = false;
   const parser = new Parser(
     {
@@ -80,25 +106,10 @@ export function parseOpmlDocument(
           doc.attributes = rest;
         } else if (tags.length === 2 && name === "body") body = true;
         else if (tags[1] === "head" && tags.length === 3) doc.head[name] = "";
-        else if (
-          tags[1] === "body" &&
-          name === "outline" &&
-          tags.length === stack.length + 2
-        ) {
-          if (++count > maxEntries)
-            throw new RangeError("OPML entry limit exceeded");
-          const children: Outline[] = [];
-          stack.at(-1)!.push({ attributes: attrs, children });
-          stack.push(children);
-        }
+        else tree.open(tags, attrs);
       },
-      onclosetag(name) {
-        if (
-          tags[1] === "body" &&
-          name === "outline" &&
-          tags.length === stack.length + 1
-        )
-          stack.pop();
+      onclosetag() {
+        tree.close(tags);
         tags.pop();
       },
       oncdatastart() {

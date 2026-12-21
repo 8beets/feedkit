@@ -103,3 +103,21 @@ test("unfiled subscriptions retain site URLs and feed parents do not become fold
   assert.equal(list[1].title, null);
   assert.equal(list[1].folder, null);
 });
+
+test("extension outlines do not consume the entry limit or change the active folder", () => {
+  const source = `<opml><body>
+    <outline text="Science">
+      <extension><outline xmlUrl="ignored"/></extension>
+      <outline xmlUrl="journal"/>
+    </outline>
+    <outline xmlUrl="news"/>
+  </body></opml>`;
+  const entries = parseOpml(source, { maxEntries: 3 });
+  assert.deepEqual(
+    entries.map(({ xmlUrl, folder }) => [xmlUrl, folder]),
+    [
+      ["journal", "Science"],
+      ["news", null],
+    ],
+  );
+});
