@@ -96,11 +96,23 @@ Grow the interval once per attempt. Pass recent publication timestamps in
 ## Development
 
 Run `npm ci` and `npm test` with Node.js 26. Commit regenerated `dist` files
-alongside source changes. CI checks the build and package. Pushing a version
-tag such as `v0.1.0` creates a GitHub release. npm publication is separate.
+alongside source changes. CI checks the build and package.
 
 CI requires 100% line, function and branch coverage of the shipped JavaScript.
 Pull requests compare coverage against the base commit and report Kimün health
 and functions above cyclomatic complexity 15 as advisory findings.
+
+## Releasing
+
+Choose **Actions → Release → Run workflow** on `main` and select `patch`, `minor` or `major`.
+The workflow uses release-it and skips versions already reserved by stable tags.
+It bumps the higher of the package version and the highest stable tag, promotes
+`## Unreleased` in the changelog or uses commit subjects, runs checks and pushes
+the version commit and tag atomically. The GitHub release includes those notes.
+If npm publication fails, rerun the failed job on the original run to retry that version.
+
+To enable npm publishing, publish the initial package manually, configure npm
+trusted publishing for `8beets/feedkit`, workflow `release.yml`, environment `npm`,
+and set the repository variable `PUBLISH_TO_NPM` to `true`.
 
 Licensed under Apache-2.0.
