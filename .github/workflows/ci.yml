@@ -8,11 +8,14 @@ permissions:
   contents: read
 jobs:
   test:
+    outputs:
+      report: ${{ steps.report.outputs.report }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
@@ -24,34 +27,67 @@ jobs:
           node --test --experimental-test-coverage --test-coverage-include='dist/*.js'
           --test-reporter=spec --test-reporter-destination=stdout
           --test-reporter=lcov --test-reporter-destination=lcov.info
-      - name: Summarize coverage
+      - name: Measure coverage on the PR base
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          git -c core.quotePath=false diff --no-color --find-renames --unified=0 HEAD^1 HEAD -- dist/ > changes.diff
+          cd "$RUNNER_TEMP/base"
+          npm ci
+          npm run build
+          node --test --experimental-test-coverage --test-coverage-include='dist/*.js' \
+            --test-reporter=lcov --test-reporter-destination="$GITHUB_WORKSPACE/base.info"
+      - name: Install Kimün (advisory)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          curl -fsSL --max-time 40 https://github.com/lnds/kimun/releases/download/v0.53.0/km-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/km.tgz"
+          echo "012fdc512fcdbda484771b9ffcdbe8bc4b7597871f7f41ee9e1f51207cc1c155  $RUNNER_TEMP/km.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/kimun"
+          tar -xzf "$RUNNER_TEMP/km.tgz" -C "$RUNNER_TEMP/kimun" km
+      - name: Collect health and complexity
+        id: scans
+        uses: 8beets/quality-report-action/kimun@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
+        with:
+          binary: ${{ runner.temp }}/kimun/km
+          base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
+          components: |
+            [{
+              "name": "FeedKit",
+              "source": "src",
+              "coverage": "lcov.info",
+              "base-coverage": "${{ github.event_name == 'pull_request' && 'base.info' || '' }}",
+              "diff": "${{ github.event_name == 'pull_request' && 'changes.diff' || '' }}"
+            }]
+      - name: Enforce coverage and report advisory findings
+        id: report
         uses: 8beets/quality-report-action@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
         with:
-          coverage: lcov.info
-      - name: Save coverage for pull request reporting
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage
-          path: lcov.info
-          retention-days: 1
-          if-no-files-found: error
+          components: ${{ steps.scans.outputs.components }}
+          min-lines: '100'
+          min-functions: '100'
+          min-branches: '100'
+          min-added-lines: ${{ github.event_name == 'pull_request' && '100' || '' }}
+          fail-on-regression: 'true'
+          complexity-threshold: '15'
+          advisory-findings: 'true'
+          blocking: 'true'
       - run: test -z "$(git status --porcelain -- dist)"
       - run: npm pack
   quality-artifact:
     needs: test
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    if: >-
+      !cancelled() && needs.test.outputs.report != '' &&
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       pull-requests: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: coverage
       - uses: 8beets/quality-report-action@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
         with:
-          coverage: lcov.info
+          markdown: ${{ needs.test.outputs.report }}
           artifact: 'true'
   release:
     needs: test

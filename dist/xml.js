@@ -24,7 +24,7 @@ function rawText(node) {
     if (isText(node))
         return decodeHTML(node.data);
     if (isCDATA(node))
-        return node.children.map((c) => (isText(c) ? c.data : "")).join("");
+        return DomUtils.textContent(node);
     if (isTag(node))
         return node.children.map(rawText).join("");
     return "";
