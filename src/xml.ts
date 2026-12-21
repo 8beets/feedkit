@@ -42,8 +42,7 @@ export const attr = (
 
 function rawText(node: AnyNode): string {
   if (isText(node)) return decodeHTML(node.data);
-  if (isCDATA(node))
-    return node.children.map((c) => (isText(c) ? c.data : "")).join("");
+  if (isCDATA(node)) return DomUtils.textContent(node);
   if (isTag(node)) return node.children.map(rawText).join("");
   return "";
 }

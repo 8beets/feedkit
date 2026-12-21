@@ -64,3 +64,42 @@ test("reject non-OPML, unsafe names and oversized input", () => {
   doc.head["bad name"] = "x";
   assert.throws(() => stringifyOpml(doc), /Invalid XML/);
 });
+
+test("OPML decoding accepts both UTF-16 byte orders and preserves literal head text", () => {
+  const source =
+    "<opml><head><title><![CDATA[Café &amp;]]> &amp; Tea</title></head><body/></opml>";
+  const le = Buffer.from("\uFEFF" + source, "utf16le");
+  for (const bytes of [
+    le,
+    Buffer.from(le).swap16(),
+    Buffer.from('<?xml version="1.0" encoding="unknown"?>' + source),
+  ]) {
+    assert.equal(parseOpmlDocument(bytes).head.title, "Café &amp; & Tea");
+  }
+  assert.throws(
+    () => parseOpmlDocument(le, { maxBytes: le.length - 1 }),
+    /byte limit/,
+  );
+  assert.throws(() => parseOpmlDocument("<opml><head/></opml>"), /Not an OPML/);
+});
+test("unfiled subscriptions retain site URLs and feed parents do not become folders", () => {
+  const entry = {
+    title: "News",
+    xmlUrl: "https://site.example/rss",
+    htmlUrl: "https://site.example/",
+  };
+  assert.equal(
+    parseOpml(buildOpml("List", [{ name: "Science", feeds: [entry] }]))[0]
+      .folder,
+    "Science",
+  );
+  assert.deepEqual(
+    parseOpml(buildOpml("List", [{ name: null, feeds: [entry] }])),
+    [{ ...entry, folder: null }],
+  );
+  const list = parseOpml(
+    '<opml><body><outline title="Parent" xmlUrl="a"><outline xmlUrl="b"/></outline></body></opml>',
+  );
+  assert.equal(list[1].title, null);
+  assert.equal(list[1].folder, null);
+});

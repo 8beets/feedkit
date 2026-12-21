@@ -99,4 +99,8 @@ Run `npm ci` and `npm test` with Node.js 26. Commit regenerated `dist` files
 alongside source changes. CI checks the build and package. Pushing a version
 tag such as `v0.1.0` creates a GitHub release. npm publication is separate.
 
+CI requires 100% line, function and branch coverage of the shipped JavaScript.
+Pull requests compare coverage against the base commit and report Kimün health
+and functions above cyclomatic complexity 15 as advisory findings.
+
 Licensed under Apache-2.0.
