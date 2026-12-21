@@ -1,0 +1,31 @@
+{
+  "name": "@8beets/feedkit",
+  "version": "0.1.0",
+  "description": "Parse and discover web feeds, manage OPML subscriptions and schedule polling",
+  "license": "Apache-2.0",
+  "repository": "github:8beets/feedkit",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./dist/index.js",
+    "./discovery": "./dist/discovery.js",
+    "./media": "./dist/media.js",
+    "./schedule": "./dist/schedule.js",
+    "./opml": "./dist/opml.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test"
+  },
+  "dependencies": {
+    "domhandler": "^6.0.1",
+    "entities": "^9.0.0",
+    "htmlparser2": "^12.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}
