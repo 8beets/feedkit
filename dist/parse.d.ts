@@ -34,6 +34,11 @@ export declare class FeedParseError extends Error {
 }
 /** Items kept from one fetch; feeds list newest first, so the rest are old episodes or posts. */
 export declare const MAX_ITEMS = 200;
+export interface ParseOptions {
+    /** Items to return, in source order. Default 200. */
+    maxItems?: number;
+}
+export declare function checkMaxItems(maxItems: number): void;
 /**
  * The closing tag of one item in an XML feed whose start is `head`, or null for JSON Feed and anything else.
  * Reading can stop after MAX_ITEMS of these, so a podcast with years of episodes costs no more than a short feed.
@@ -41,4 +46,4 @@ export declare const MAX_ITEMS = 200;
 export declare function itemEndTag(head: string): string | null;
 export declare function parseDate(v: string | null): number | null;
 export declare function looksLikeFeed(body: string, contentType: string | null): boolean;
-export declare function parseFeed(body: string, feedUrl: string): ParsedFeed;
+export declare function parseFeed(body: string, feedUrl: string, { maxItems }?: ParseOptions): ParsedFeed;

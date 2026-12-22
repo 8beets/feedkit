@@ -57,6 +57,15 @@ export class FeedParseError extends Error {
 /** Items kept from one fetch; feeds list newest first, so the rest are old episodes or posts. */
 export const MAX_ITEMS = 200;
 
+export interface ParseOptions {
+  /** Items to return, in source order. Default 200. */
+  maxItems?: number;
+}
+
+export function checkMaxItems(maxItems: number) {
+  if (!(maxItems >= 1)) throw new RangeError("Invalid maxItems");
+}
+
 /**
  * The closing tag of one item in an XML feed whose start is `head`, or null for JSON Feed and anything else.
  * Reading can stop after MAX_ITEMS of these, so a podcast with years of episodes costs no more than a short feed.
@@ -90,14 +99,19 @@ export function looksLikeFeed(
   return /<(rss|feed|rdf:RDF)[\s>]/i.test(head);
 }
 
-export function parseFeed(body: string, feedUrl: string): ParsedFeed {
+export function parseFeed(
+  body: string,
+  feedUrl: string,
+  { maxItems = MAX_ITEMS }: ParseOptions = {},
+): ParsedFeed {
+  checkMaxItems(maxItems);
   const trimmed = body.trimStart();
-  if (trimmed.startsWith("{")) return parseJsonFeed(trimmed, feedUrl);
+  if (trimmed.startsWith("{")) return parseJsonFeed(trimmed, feedUrl, maxItems);
   const root = parseXml(body);
   if (root?.name === "rss")
     return parseRss(
       child(root, "channel"),
-      children(child(root, "channel"), "item"),
+      children(child(root, "channel"), "item").slice(0, maxItems),
       feedUrl,
       "rss",
     );
@@ -105,11 +119,11 @@ export function parseFeed(body: string, feedUrl: string): ParsedFeed {
   if (root?.name === "rdf:RDF")
     return parseRss(
       child(root, "channel"),
-      children(root, "item"),
+      children(root, "item").slice(0, maxItems),
       feedUrl,
       "rdf",
     );
-  if (root?.name === "feed") return parseAtom(root, feedUrl);
+  if (root?.name === "feed") return parseAtom(root, feedUrl, maxItems);
   throw new FeedParseError("NOT_A_FEED");
 }
 
@@ -152,9 +166,7 @@ function parseRss(
       text(child(child(ch, "image"), "url")),
     feedUrl,
   );
-  const items = itemEls
-    .slice(0, MAX_ITEMS)
-    .map((it) => parseRssItem(it, feedUrl, base, cover));
+  const items = itemEls.map((it) => parseRssItem(it, feedUrl, base, cover));
   const selfUrl = ch && selfLink(ch, "atom:link", feedUrl);
   return {
     kind,
@@ -260,7 +272,11 @@ function atomContent(el: Element | null): string | null {
   return type === "text" ? escapeUTF8(t) : t;
 }
 
-function parseAtom(feed: Element, feedUrl: string): ParsedFeed {
+function parseAtom(
+  feed: Element,
+  feedUrl: string,
+  maxItems: number,
+): ParsedFeed {
   const xmlBase = attr(feed, "xml:base");
   const base = (xmlBase && resolveUrl(xmlBase, feedUrl)) || feedUrl;
   const siteUrl = atomLink(feed, base);
@@ -270,7 +286,7 @@ function parseAtom(feed: Element, feedUrl: string): ParsedFeed {
     base,
   );
   const items = children(feed, "entry")
-    .slice(0, MAX_ITEMS)
+    .slice(0, maxItems)
     .map((e): ParsedItem => {
       const url = atomLink(e, base);
       const enclosures = children(e, "link")
@@ -321,7 +337,11 @@ const str = (v: unknown) => (typeof v === "string" ? v : null);
 const objects = (v: unknown): JsonObject[] =>
   Array.isArray(v) ? v.filter(isObject) : [];
 
-function parseJsonFeed(body: string, feedUrl: string): ParsedFeed {
+function parseJsonFeed(
+  body: string,
+  feedUrl: string,
+  maxItems: number,
+): ParsedFeed {
   let doc: unknown;
   try {
     doc = JSON.parse(body);
@@ -340,7 +360,7 @@ function parseJsonFeed(body: string, feedUrl: string): ParsedFeed {
   const siteUrl = resolveUrl(str(doc.home_page_url), feedUrl);
   const entries: unknown[] = Array.isArray(doc.items) ? doc.items : [];
   const items = entries
-    .slice(0, MAX_ITEMS)
+    .slice(0, maxItems)
     .filter(isObject)
     .map((it) => parseJsonItem(it, feedUrl, doc.icon));
   return {

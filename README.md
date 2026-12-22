@@ -2,7 +2,8 @@
 
 TypeScript utilities for RSS 2.0, RSS 1.0 (RDF), Atom, JSON Feed and OPML.
 Feedkit runs in modern browsers, edge runtimes and Node.js. The ESM entry points
-have no side effects. Your application controls HTTP, persistence and rendering.
+have no side effects. Your application controls persistence and rendering, and can use its own
+HTTP client or the optional fetcher below.
 
 ## Install
 
@@ -27,7 +28,8 @@ Pass the final feed URL as the base for relative links. Items include a stable
 `guid`, nullable URL, title, author, HTML and publication time in milliseconds
 since the Unix epoch. Audio and video enclosures expose `media` with duration
 in seconds. Image enclosures appear in `images`. The parser returns up to
-200 items in source order. Limit input bytes before parsing, validate URLs
+200 items in source order, or `maxItems` when you pass it as a third argument:
+`parseFeed(xml, url, { maxItems: 50 })`. Limit input bytes before parsing, validate URLs
 before fetching them and sanitize untrusted HTML before rendering.
 
 `canonicalizeUrl(url)` gives a key for spotting duplicate articles: it drops the fragment,
@@ -35,6 +37,77 @@ before fetching them and sanitize untrusted HTML before rendering.
 
 Catch `FeedParseError` and inspect `code` for `NOT_A_FEED`, `INVALID_JSON` or
 `NOT_JSON_FEED`. XML parsing tolerates incomplete documents.
+
+## Fetch a feed
+
+```ts
+import { parseFeed } from "@8beets/feedkit";
+import { fetchFeed, FeedFetchError } from "@8beets/feedkit/fetch";
+import { retryAfterSeconds } from "@8beets/feedkit/schedule";
+
+try {
+  const res = await fetchFeed("https://example.org/rss", {
+    headers: { "User-Agent": "MyReader/1.0", "If-None-Match": '"saved-etag"' }
+  });
+  if (res.text !== null) {
+    const feed = parseFeed(res.text, res.url);
+    console.log(feed.title, res.headers.get("etag"), res.permanentUrl);
+  }
+} catch (error) {
+  if (!(error instanceof FeedFetchError)) throw error; // network errors and timeouts
+  console.log(error.code, error.status, retryAfterSeconds(error.retryAfter));
+}
+```
+
+The body is decoded as it downloads. After `maxItems` items (200) or `maxBytes` bytes (5 MiB,
+counted after decompression) the download is cancelled, and `text` ends after the last complete item
+with `truncated` set. A podcast with thousands of episodes therefore costs about as much as a short
+feed. Only RSS and Atom can stop part way. JSON Feed and web pages over `maxBytes` throw `TOO_LARGE`,
+as does a feed whose first item doesn't fit. To keep more than 200 items, pass the same `maxItems`
+to `parseFeed`.
+
+A 304 gives `text: null`. Other statuses outside 2xx throw `HTTP_STATUS`. `permanentUrl` is the
+address to save when the feed has moved for good. `timeoutMs` (15 seconds) covers redirects and the
+body. `maxRedirects` is 5. Authorization and Cookie headers are not sent on to another origin.
+
+The charset comes from the byte order mark, then the Content-Type header, then the XML declaration
+or HTML meta tag, and falls back to UTF-8.
+
+If you already have a `Response`, `readFeed(response, { maxItems, maxBytes })` does the reading alone.
+Use it in browsers, where redirects can't be inspected and `fetchFeed` throws `OPAQUE_REDIRECT`.
+
+### Private addresses
+
+A server that fetches URLs supplied by users can be tricked into requesting its own network.
+`fetchFeed` checks the URL and every redirect on all runtimes. It refuses schemes other than HTTP
+and HTTPS, URLs with credentials, private and reserved IP addresses in any notation, and local names
+such as `localhost` and `*.internal`. A public name can still resolve to a private address, and
+protection against that depends on the runtime:
+
+| Runtime | Names that resolve to a private address |
+| --- | --- |
+| Node.js 22.19 or later | Refused. The check runs inside the connection's own DNS lookup, so the address checked is the address used and DNS rebinding doesn't work. |
+| Cloudflare Workers | Not checked by Feedkit, because Workers can't pin an address. When deployed, [Cloudflare blocks them](https://developers.cloudflare.com/workers/runtime-apis/fetch/#outbound-fetch-ip-protections) and you get `HTTP_STATUS`. Local `workerd` and self-hosted instances depend on their own network settings. |
+| Deno, Bun and other runtimes | **Not checked** unless you pass `resolve`. Also restrict outbound traffic in the runtime or firewall. |
+
+`resolve` receives a hostname and returns all its IP addresses. If any is private, the request is
+refused. The runtime then looks the name up again to connect, so an attacker who controls the DNS
+server can answer differently the second time. It narrows the gap but doesn't close it.
+
+```ts
+import { resolve4, resolve6 } from "node:dns/promises";
+
+const resolve = async (hostname: string) =>
+  (await Promise.allSettled([resolve4(hostname), resolve6(hostname)]))
+    .flatMap(result => (result.status === "fulfilled" ? result.value : []));
+```
+
+Passing your own `fetch` replaces the check that Node.js makes when connecting. Do that only if yours
+is protected, or combine it with `resolve`. On Node.js the default connects directly and ignores proxy
+settings. Bundle server code with the `node` export condition, or you get the build without the
+connection check. `allowPrivateAddresses` turns every check off, for tests and feeds on your own network.
+
+These checks can't recognise a private service on a public address. Block those with a firewall.
 
 ## Discover feeds and handle media
 
