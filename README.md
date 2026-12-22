@@ -30,6 +30,9 @@ in seconds. Image enclosures appear in `images`. The parser returns up to
 200 items in source order. Limit input bytes before parsing, validate URLs
 before fetching them and sanitize untrusted HTML before rendering.
 
+`canonicalizeUrl(url)` gives a key for spotting duplicate articles: it drops the fragment,
+`utm_*` parameters and the click identifiers added by ad networks and mailing tools.
+
 Catch `FeedParseError` and inspect `code` for `NOT_A_FEED`, `INVALID_JSON` or
 `NOT_JSON_FEED`. XML parsing tolerates incomplete documents.
 
