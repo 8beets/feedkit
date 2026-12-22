@@ -104,15 +104,20 @@ and functions above cyclomatic complexity 15 as advisory findings.
 
 ## Releasing
 
-Choose **Actions → Release → Run workflow** on `main` and select `patch`, `minor` or `major`.
-The workflow uses release-it and skips versions already reserved by stable tags.
-It bumps the higher of the package version and the highest stable tag, promotes
-`## Unreleased` in the changelog or uses commit subjects, runs checks and pushes
-the version commit and tag atomically. The GitHub release includes those notes.
-If npm publication fails, rerun the failed job on the original run to retry that version.
+Use Conventional Commits for commits and squash titles. After checks pass on main,
+semantic-release creates a patch for `fix:` or `perf:`, a minor for `feat:`, and a major
+for a breaking change such as `feat!:`. Documentation and CI changes alone skip release.
+
+With no existing release tag, semantic-release starts at 1.0.0 on the first
+release-worthy change. It updates the changelog and package version in a release commit.
+Keep the generated dist files in sync with the source.
 
 To enable npm publishing, publish the initial package manually, configure npm
 trusted publishing for `8beets/feedkit`, workflow `release.yml`, environment `npm`,
 and set the repository variable `PUBLISH_TO_NPM` to `true`.
 
 Licensed under Apache-2.0.
+
+For a failed upload, check the registry for the version first. If absent, use
+**Re-run failed jobs** on the original release run to retry the same tag.
+This cannot recover a skipped publication.

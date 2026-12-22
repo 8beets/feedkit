@@ -1,31 +1,30 @@
 name: Release
-run-name: Release ${{ inputs.bump }} from ${{ github.ref_name }}
 
 on:
-  workflow_dispatch:
-    inputs:
-      bump:
-        description: Version increment
-        required: true
-        type: choice
-        default: patch
-        options: [patch, minor, major]
+  push:
+    branches: [main]
 
 permissions: {}
 
 concurrency:
-  group: manual-release
+  group: release-main
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: write # Only the PR artifact job requests this permission.
+
   release:
-    if: github.ref == 'refs/heads/main'
+    needs: checks
+    outputs:
+      version: ${{ steps.release.outputs.new_release_version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,41 +34,23 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
-      - name: Calculate the next stable version with release-it
-        id: version
-        env:
-          BUMP: ${{ inputs.bump }}
-        run: |
-          npm ci --prefix .github/release --ignore-scripts --no-audit
-          version=$(bash .github/release/next.sh "$BUMP")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Preparing v$version"
-      - name: Update package, lockfile and changelog
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: node .github/release/prepare.mjs
       - run: npm ci
-      - run: npm test
-      - run: git diff --exit-code -- dist
-      - run: npm pack --dry-run
-      - name: Push the tested commit and tag together
+      - name: Release from Conventional Commits
+        id: release
+        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
+        with:
+          # This action runs on Node 24. semantic-release 26 requires Node 26.
+          semantic_version: 25.0.9
+          extra_plugins: |
+            conventional-changelog-conventionalcommits@9.3.1
+            @semantic-release/changelog@7.0.0
+            @semantic-release/git@11.0.1
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git add package.json package-lock.json CHANGELOG.md
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Release v$VERSION"
-          git tag "v$VERSION"
-          git -c credential.helper='!gh auth git-credential' push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
-      - name: Create GitHub release
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$VERSION" --verify-tag --notes-file "$RUNNER_TEMP/notes.md"
+          GITHUB_TOKEN: ${{ github.token }}
 
   publish:
     needs: release
-    if: vars.PUBLISH_TO_NPM == 'true'
+    if: vars.PUBLISH_TO_NPM == 'true' && needs.release.outputs.version != ''
     runs-on: ubuntu-latest
     environment: npm
     timeout-minutes: 10
@@ -87,7 +68,6 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - run: npm ci
-      - run: npm run build
       - name: Publish the verified version with trusted publishing
         env:
           VERSION: ${{ needs.release.outputs.version }}

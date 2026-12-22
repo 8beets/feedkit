@@ -18,6 +18,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepare": "node .githooks/install.mjs",
     "test": "npm run build && node --test"
   },
   "dependencies": {
