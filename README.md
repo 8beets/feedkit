@@ -4,14 +4,14 @@ TypeScript utilities for RSS 2.0, RSS 1.0 (RDF), Atom, JSON Feed and OPML.
 Feedkit runs in modern browsers, edge runtimes and Node.js. The ESM entry points
 have no side effects. Your application controls HTTP, persistence and rendering.
 
-## Install from Git
+## Install
 
 ```sh
-npm install git+https://github.com/8beets/feedkit.git
+npm install @8beets/feedkit
 ```
 
-Append `#<commit>` to pin a revision. The repository includes compiled JavaScript
-and declarations so Git installs work with lifecycle scripts disabled.
+To try an unreleased revision, install `github:8beets/feedkit#<commit>`. The repository
+includes compiled JavaScript and declarations, so this works with lifecycle scripts disabled.
 
 ## Read a feed
 
@@ -96,11 +96,24 @@ Grow the interval once per attempt. Pass recent publication timestamps in
 ## Development
 
 Run `npm ci` and `npm test` with Node.js 26. Commit regenerated `dist` files
-alongside source changes. CI checks the build and package. Pushing a version
-tag such as `v0.1.0` creates a GitHub release. npm publication is separate.
+alongside source changes. CI checks the build and package.
 
 CI requires 100% line, function and branch coverage of the shipped JavaScript.
 Pull requests compare coverage against the base commit and report Kimün health
 and functions above cyclomatic complexity 15 as advisory findings.
+
+## Releasing
+
+Use Conventional Commits for commits and squash titles. After checks pass on main,
+[release-action](https://github.com/8beets/release-action) runs semantic-release, which creates
+a patch for `fix:` or `perf:`, a minor for `feat:`, and a major for a breaking change such as
+`feat!:`. Documentation and CI changes alone skip release.
+
+It tags the verified commit, writes the notes to GitHub Releases and publishes to npm with
+provenance when the repository variable `PUBLISH_TO_NPM` is `true`. npm trusted publishing must
+name this repository, workflow `release.yml` and environment `npm`. The version in the repository
+stays at `0.0.0-development`; the release sets it while packaging.
+
+After a failure, check the tag and npm before retrying. A rerun skips a version whose tag exists.
 
 Licensed under Apache-2.0.
