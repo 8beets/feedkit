@@ -49,6 +49,15 @@ test("discovery skips malformed links and falls back to the page for a bad base"
   assert.equal(canonicalizeUrl("relative"), null);
 });
 
+test("canonical URLs drop click identifiers and keep other parameters", () => {
+  const ids =
+    "gclid=1&dclid=1&gbraid=1&wbraid=1&msclkid=1&yclid=1&igshid=1&_hsenc=1&_hsmi=1";
+  assert.equal(
+    canonicalizeUrl(`https://news.example/p?id=7&${ids}&page=2`),
+    "https://news.example/p?id=7&page=2",
+  );
+});
+
 test("RSS handles permalink identifiers, nested text, raw CDATA and Media RSS groups", () => {
   const { items } = parseFeed(
     `<rss><channel><item><guid>https://news.example/p</guid>

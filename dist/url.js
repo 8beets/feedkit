@@ -11,6 +11,8 @@ export function resolveUrl(href, base) {
         return null;
     }
 }
+// Campaign and click identifiers that ad networks, social sites and mailing tools add to links.
+const TRACKING_PARAM = /^(utm_\w+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|ref_src)$/i;
 /** Normalise an article URL for de-duplication: drop the fragment and tracking parameters. */
 export function canonicalizeUrl(url) {
     if (!url)
@@ -21,7 +23,7 @@ export function canonicalizeUrl(url) {
         // Copy the keys first: deleting while iterating the live iterator would skip entries.
         // oxlint-disable-next-line unicorn/no-useless-spread
         for (const key of [...u.searchParams.keys()]) {
-            if (/^(utm_\w+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/i.test(key))
+            if (TRACKING_PARAM.test(key))
                 u.searchParams.delete(key);
         }
         u.hostname = u.hostname.toLowerCase();
