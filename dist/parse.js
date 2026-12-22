@@ -32,14 +32,49 @@ export function itemEndTag(head) {
         return "</entry>";
     return root ? "</item>" : null;
 }
+/**
+ * Offsets of zone names seen in feeds that Date.parse rejects (it knows GMT, UTC and the US zones).
+ * Ambiguous names take their most common meaning: BST is British Summer Time, IST is India.
+ */
+const ZONE_OFFSETS = new Map([
+    ["WET", "+0000"],
+    ["WEST", "+0100"],
+    ["BST", "+0100"],
+    ["CET", "+0100"],
+    ["MET", "+0100"],
+    ["MEZ", "+0100"],
+    ["CEST", "+0200"],
+    ["MEST", "+0200"],
+    ["MESZ", "+0200"],
+    ["EET", "+0200"],
+    ["EEST", "+0300"],
+    ["MSK", "+0300"],
+    ["SAST", "+0200"],
+    ["PKT", "+0500"],
+    ["IST", "+0530"],
+    ["HKT", "+0800"],
+    ["SGT", "+0800"],
+    ["AWST", "+0800"],
+    ["JST", "+0900"],
+    ["KST", "+0900"],
+    ["ACST", "+0930"],
+    ["ACDT", "+1030"],
+    ["AEST", "+1000"],
+    ["AEDT", "+1100"],
+    ["NZST", "+1200"],
+    ["NZDT", "+1300"],
+    ["AKST", "-0900"],
+    ["AKDT", "-0800"],
+    ["HST", "-1000"],
+]);
 export function parseDate(v) {
     if (typeof v !== "string" || !v)
         return null;
     const t = Date.parse(v);
     if (!Number.isNaN(t))
         return t;
-    // Some feeds use non-standard zone names Date.parse rejects (e.g. "CEST").
-    const t2 = Date.parse(v.replace(/\s+[A-Z]{3,5}$/, " GMT"));
+    // Swap a zone name for its offset. Names not listed are read as GMT.
+    const t2 = Date.parse(v.replace(/\s+([A-Z]{3,5})\s*$/, (_, zone) => ` ${ZONE_OFFSETS.get(zone) ?? "GMT"}`));
     return Number.isNaN(t2) ? null : t2;
 }
 export function looksLikeFeed(body, contentType) {
