@@ -5,6 +5,7 @@
   "license": "Apache-2.0",
   "repository": "github:8beets/feedkit",
   "type": "module",
+  "publishConfig": { "access": "public" },
   "sideEffects": false,
   "files": [
     "dist"

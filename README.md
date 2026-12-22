@@ -115,9 +115,8 @@ Keep the generated dist files in sync with the source.
 To enable npm publishing, publish the initial package manually, configure npm
 trusted publishing for `8beets/feedkit`, workflow `release.yml`, environment `npm`,
 and set the repository variable `PUBLISH_TO_NPM` to `true`.
+The semantic-release npm plugin publishes with OIDC and automatic provenance.
+After a failure, check the tag and npm before retrying. If the tag already exists,
+rerunning semantic-release may skip the version. Reconcile any missing publication first.
 
 Licensed under Apache-2.0.
-
-For a failed upload, check the registry for the version first. If absent, use
-**Re-run failed jobs** on the original release run to retry the same tag.
-This cannot recover a skipped publication.
