@@ -74,11 +74,17 @@ test("RSS handles permalink identifiers, nested text, raw CDATA and Media RSS gr
   assert.equal(items[1].title, null);
 });
 
-test("date parsing retries unsupported zone names and rejects invalid dates", () => {
-  assert.equal(
-    parseDate("Sun, 01 Jan 2023 10:00:00 CEST"),
-    Date.UTC(2023, 0, 1, 10),
-  );
+test("date parsing applies zone name offsets and rejects invalid dates", () => {
+  const at = (zone) => parseDate(`Sun, 01 Jan 2023 10:00:00 ${zone}`);
+  assert.equal(at("CEST"), Date.UTC(2023, 0, 1, 8));
+  assert.equal(at("CET"), Date.UTC(2023, 0, 1, 9));
+  assert.equal(at("BST"), Date.UTC(2023, 0, 1, 9));
+  assert.equal(at("IST"), Date.UTC(2023, 0, 1, 4, 30));
+  assert.equal(at("JST"), Date.UTC(2023, 0, 1, 1));
+  assert.equal(at("AKST"), Date.UTC(2023, 0, 1, 19));
+  // Zones Date.parse already knows, and a name nobody knows.
+  assert.equal(at("EST"), Date.UTC(2023, 0, 1, 15));
+  assert.equal(at("XYZ"), Date.UTC(2023, 0, 1, 10));
   assert.equal(parseDate("not a date"), null);
   assert.equal(parseDate(""), null);
 });
