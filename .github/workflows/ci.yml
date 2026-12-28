@@ -38,7 +38,7 @@ jobs:
             --test-reporter=lcov --test-reporter-destination="$GITHUB_WORKSPACE/base.info"
       - name: Collect health and complexity
         id: scans
-        uses: 8beets/quality-report-action/kimun@759577264249009ae77aa0714634196046e2160e # v1.5.0
+        uses: 8beets/quality-report-action/kimun@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
         with:
           base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
           components: |
@@ -49,11 +49,16 @@ jobs:
               "base-coverage": "${{ github.event_name == 'pull_request' && 'base.info' || '' }}",
               "diff": "${{ github.event_name == 'pull_request' && 'changes.diff' || '' }}"
             }]
-      - name: Enforce coverage and report advisory findings
-        id: report
-        uses: 8beets/quality-report-action@759577264249009ae77aa0714634196046e2160e # v1.5.0
+      - name: Check for circular dependencies
+        id: imports
+        uses: 8beets/quality-report-action/dependency-cruiser@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
         with:
           components: ${{ steps.scans.outputs.components }}
+      - name: Enforce coverage and report advisory findings
+        id: report
+        uses: 8beets/quality-report-action@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
+        with:
+          components: ${{ steps.imports.outputs.components }}
           min-lines: '100'
           min-functions: '100'
           min-branches: '100'
@@ -74,7 +79,7 @@ jobs:
     permissions:
       pull-requests: write
     steps:
-      - uses: 8beets/quality-report-action@759577264249009ae77aa0714634196046e2160e # v1.5.0
+      - uses: 8beets/quality-report-action@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
         with:
           markdown: ${{ needs.test.outputs.report }}
           artifact: 'true'
