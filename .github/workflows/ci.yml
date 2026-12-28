@@ -36,20 +36,10 @@ jobs:
           npm run build
           node --test --experimental-test-coverage --test-coverage-include='dist/*.js' \
             --test-reporter=lcov --test-reporter-destination="$GITHUB_WORKSPACE/base.info"
-      - name: Install Kimün (advisory)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 2
-        run: |
-          curl -fsSL --max-time 40 https://github.com/lnds/kimun/releases/download/v0.53.0/km-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/km.tgz"
-          echo "012fdc512fcdbda484771b9ffcdbe8bc4b7597871f7f41ee9e1f51207cc1c155  $RUNNER_TEMP/km.tgz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/kimun"
-          tar -xzf "$RUNNER_TEMP/km.tgz" -C "$RUNNER_TEMP/kimun" km
       - name: Collect health and complexity
         id: scans
-        uses: 8beets/quality-report-action/kimun@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
+        uses: 8beets/quality-report-action/kimun@759577264249009ae77aa0714634196046e2160e # v1.5.0
         with:
-          binary: ${{ runner.temp }}/kimun/km
           base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
           components: |
             [{
@@ -61,7 +51,7 @@ jobs:
             }]
       - name: Enforce coverage and report advisory findings
         id: report
-        uses: 8beets/quality-report-action@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
+        uses: 8beets/quality-report-action@759577264249009ae77aa0714634196046e2160e # v1.5.0
         with:
           components: ${{ steps.scans.outputs.components }}
           min-lines: '100'
@@ -84,7 +74,7 @@ jobs:
     permissions:
       pull-requests: write
     steps:
-      - uses: 8beets/quality-report-action@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
+      - uses: 8beets/quality-report-action@759577264249009ae77aa0714634196046e2160e # v1.5.0
         with:
           markdown: ${{ needs.test.outputs.report }}
           artifact: 'true'
